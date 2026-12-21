@@ -77,7 +77,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Docs: [architecture](docs/architecture.m
 
 ## Security
 
-The agent can run shell commands. Use allowlist/blacklist and do not commit `.env`. Details: [SECURITY.md](SECURITY.md).
+The agent runs shell commands without asking first. Only the blacklist blocks anything (first word of the command); unknown commands are added to the allowlist automatically. Blacklist broadly, don't run as root, and don't commit `.env`. Details: [SECURITY.md](SECURITY.md).
 
 ## License
 
