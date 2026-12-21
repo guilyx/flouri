@@ -12,28 +12,26 @@ We release patches for security vulnerabilities. Which versions are eligible for
 
 ### Command Execution
 
-**⚠️ IMPORTANT**: The `agent` command can execute terminal commands on your system. This is a powerful feature but comes with security risks.
+**⚠️ IMPORTANT**: Flouri runs shell commands chosen by an LLM, as your user, in your real environment, **without asking first**.
+
+#### What is enforced (and what is not)
+
+- **Blacklist = the only hard block.** A command whose first word matches a blacklist entry is refused.
+- **Only the first word is checked.** The full string goes to a shell, so `ls; rm -rf x`, `sudo rm x` or `sh -c "rm x"` are not blocked unless `ls`, `sudo` or `sh` is blacklisted.
+- **The allowlist does not restrict anything.** Unknown commands are added to it automatically and run.
+- **No confirmation prompt.** Nothing asks you before a command runs.
+- **The agent can change the lists.** With the default `config` skill, the model can call `remove_from_blacklist` on its own.
 
 #### Best Practices
 
-1. **Use Allowlists**: Always use the `--allowlist` flag in production or sensitive environments:
+1. **Blacklist broadly**, including wrappers that can run anything: `sudo`, `sh`, `bash`, `env`, `xargs`, `eval`, plus `rm`, `dd`, `mkfs`:
    ```bash
-   flouri agent --allowlist "ls,cd,git" "Safe task"
+   flouri agent --blacklist "rm,dd,mkfs,sudo,sh,bash,xargs" "Task"
    ```
-
-2. **Use Blacklists**: Prevent dangerous commands:
-   ```bash
-   flouri agent --blacklist "rm,dd,format,mkfs" "Task"
-   ```
-
-3. **Review Before Execution**: The agent will explain what it plans to do. Review carefully before confirming.
-
-4. **API Key Security**:
-   - Never commit your `.env` file or API keys to version control
-   - Use environment variables or secure secret management
-   - Rotate API keys regularly
-
-5. **Permissions**: The agent runs with the same permissions as your user account. Don't run as root unless absolutely necessary.
+2. **Disable the `config` skill** if you don't want the model editing its own blacklist.
+3. **Run in a disposable environment** (container, VM, throwaway user) for anything you would not run unreviewed.
+4. **API Key Security**: never commit `.env` or keys; prefer environment variables; rotate keys.
+5. **Permissions**: never run Flouri as root.
 
 ### Dangerous Commands
 
@@ -61,21 +59,21 @@ We will respond within 48 hours and work with you to address the issue.
 
 ## Security Features
 
-- Command allowlist/blacklist enforcement
-- API key management via environment variables
-- Security-focused agent instructions
-- No automatic execution of destructive commands
+- First-word command blacklist, checked before execution (twice)
+- API keys from environment variables / `.env`
+- Logging of every tool call and command output
 
 ## Limitations
 
-- The agent uses Python code execution (via BuiltInCodeExecutor) which runs shell commands
-- There is no sandboxing by default - commands run in your actual environment
-- The allowlist/blacklist is enforced through agent instructions, not system-level restrictions
+- Commands run through `subprocess.Popen(..., shell=True)` with your permissions; there is no sandbox
+- Only the base command is checked; chained or wrapped commands are not
+- The allowlist is auto-extended, so it does not restrict execution
+- No confirmation before execution
+- The model can modify the blacklist when the `config` skill is enabled
 
 ## Future Security Enhancements
 
 - [ ] System-level command filtering
 - [ ] Sandboxed execution environment
 - [ ] Command confirmation prompts
-- [ ] Audit logging of executed commands
 - [ ] Rate limiting for API calls

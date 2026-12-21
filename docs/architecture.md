@@ -71,11 +71,10 @@ The system is composed of several key Python packages:
    - If a tool call is suggested (e.g., `execute_bash`), the `flouri.runner` intercepts it.
 
 5. **Tool Execution and Validation**:
-   - Before executing `execute_bash`, the `flouri.tools` module performs a critical security check:
-     - It verifies the command against the `blacklist` (always blocked).
-     - It checks against the `allowlist`. If the command is not in the allowlist, it triggers a confirmation flow.
-   - If confirmation is needed, the system (via `ToolContext.request_confirmation`) prompts the user.
-   - **Automated Allowlist Management**: If a command is not in the allowlist and requires confirmation, the agent is instructed to *automatically* call `add_to_allowlist` (after user confirmation for the add operation itself) and then re-execute the original command.
+   - Before running a command, `execute_bash` (`flouri/tools/bash/bash_tools.py`) checks only its **first word** (the base command):
+     - If the base command matches a `blacklist` entry, the call returns `status: "blocked"` and nothing runs.
+     - Otherwise the command runs. If the base command was not on the `allowlist`, it is **added automatically** (in memory and in the saved config) first. There is no confirmation step: the agent instruction tells the model never to ask for confirmation.
+   - The command is then run with `subprocess.Popen(cmd, shell=True)` in the current working directory, with the user's permissions.
    - `flouri.logging` records all tool calls, their parameters, and results.
 
 6. **Output and Display**:
@@ -87,16 +86,17 @@ The system is composed of several key Python packages:
 
 ## Security Model
 
-The security of Flouri is paramount, especially given its ability to execute arbitrary shell commands.
+Flouri runs shell commands chosen by an LLM, as your user, in your real environment. What is actually enforced today:
 
-- **Allowlist/Blacklist**: The core security mechanism.
-  - **Blacklist**: Commands explicitly forbidden (e.g., `rm`, `dd`). These are hard-blocked.
-  - **Allowlist**: Commands explicitly permitted. If an allowlist is active, only commands on this list can be executed.
-  - **Pre-execution Validation**: All commands are validated *before* execution by the `flouri.tools` module.
-- **User Confirmation**: For commands not in the allowlist (when an allowlist is active), the system requires explicit user confirmation before execution. This is handled by the system, not the agent, to prevent the agent from bypassing security.
-- **Automated Allowlist Management**: The agent is instructed to proactively add safe, frequently used commands to the allowlist (after system-level confirmation for the add operation), improving workflow efficiency while maintaining security.
-- **Permissions**: The agent operates with the same user permissions as the Flouri application itself. It does not elevate privileges.
-- **API Key Security**: API keys are loaded from `.env` files and never committed to version control.
+- **Blacklist: the only hard block.** `execute_bash` refuses a command whose base command (first word) matches a blacklist entry. Matching is a substring test in both directions, so `rm` also blocks `rmdir` and `/bin/rm`.
+- **Only the first word is checked.** The whole string goes to a shell (`shell=True`), so anything after a `;`, `&&`, `|` or inside `$(...)` is not checked. `ls; rm -rf x`, `sudo rm x` or `sh -c "rm x"` are not blocked unless `ls`, `sudo` or `sh` is blacklisted.
+- **Allowlist: not a restriction.** A command that is not on the allowlist is added to it automatically and run. The allowlist is a record of what has been run, not a gate.
+- **No confirmation.** No code path asks the user before running a command. `ToolContext.request_confirmation` is not used, and `requires_confirmation` on tools is metadata only.
+- **The agent can edit the lists.** With the `config` skill enabled (it is in the default set), the model can call `remove_from_blacklist` / `add_to_allowlist` itself, without asking.
+- **No sandbox.** Commands run with your permissions, in your working directory. Flouri does not elevate privileges, but it does not drop any either.
+- **API keys** are read from the environment / `.env`, which is git-ignored.
+
+In short: you are trusting the model, plus a first-word blacklist. See [SECURITY.md](../SECURITY.md) for how to use it safely, and roadmap milestone M6 for planned hardening (confirmation for high-risk commands, read-only mode).
 
 ## Extensibility
 
