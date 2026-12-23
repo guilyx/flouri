@@ -56,7 +56,7 @@ flouri agent --stream "Explain how Docker networking works"
 - **Allowlist/blacklist**: AI-executed commands are controlled via config; see `~/.config/flouri/` and [docs/architecture.md](docs/architecture.md).
 - **CLI options**: `flouri agent --allowlist "ls,git,find" "..."`, `--blacklist "rm,dd" "..."`, `--stream` for streaming output.
 
-More examples and workflows: see [GitHub Issues](https://github.com/guilyx/flouri/issues) (e.g. [add more run examples](https://github.com/guilyx/flouri/issues/21)).
+More copy-paste flows (TUI, CLI, calling it from your own shell): [docs/examples.md](docs/examples.md).
 
 ## Configuration
 
